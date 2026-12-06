@@ -69,3 +69,7 @@ python -m unittest discover -s tests
 ```
 
 The project intentionally uses only the Python standard library.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
