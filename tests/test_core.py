@@ -371,6 +371,43 @@ class DuplicateFinderTests(unittest.TestCase):
             self.assertEqual(report["duplicate_group_count"], 1)
             self.assertTrue(report["duplicate_groups"][0]["verified_same_hash"])
 
+    def test_output_alone_writes_json_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "report.json"
+            (root / "first.txt").write_text("same", encoding="utf-8")
+            (root / "second.txt").write_text("same", encoding="utf-8")
+            stdout = StringIO()
+            original = sys.argv
+            try:
+                sys.argv = ["dupes", str(root), "--output", str(output)]
+                with redirect_stdout(stdout):
+                    self.assertEqual(main(), 0)
+            finally:
+                sys.argv = original
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["duplicate_group_count"], 1)
+            self.assertEqual(report["reclaimable_bytes"], 4)
+            self.assertEqual(json.loads(stdout.getvalue())["duplicate_group_count"], 1)
+
+    def test_output_alone_with_delete_writes_json_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "report.json"
+            first, second = root / "first.txt", root / "second.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            original = sys.argv
+            try:
+                sys.argv = ["dupes", str(root), "--output", str(output), "--delete", "--yes"]
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(main(), 0)
+            finally:
+                sys.argv = original
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["removed_files"], [str(second)])
+            self.assertFalse(second.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

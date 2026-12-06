@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("directories", nargs="+", type=Path, help="directories to scan recursively")
     parser.add_argument("--json", action="store_true", help="print results as machine-readable JSON")
-    parser.add_argument("--output", type=Path, metavar="FILE", help="write the JSON report atomically to FILE")
+    parser.add_argument("--output", type=Path, metavar="FILE", help="write the JSON report atomically to FILE (implies --json)")
     parser.add_argument("--summary-only", action="store_true", help="print only the scan summary")
     parser.add_argument("--fail-if-duplicates", action="store_true", help="exit with status 1 when duplicates are found")
     parser.add_argument("--min-size", type=parse_size, default=0, metavar="BYTES", help="ignore files smaller than BYTES (suffixes B, KB, MB, GB, TB allowed)")
@@ -154,12 +154,12 @@ def main() -> int:
         parser.error("--max-size must be >= --min-size")
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be >= 1")
-    if args.output is not None and not args.json:
-        parser.error("--output requires --json")
     if args.yes and not args.delete and args.backup_dir is None:
         parser.error("--yes requires --delete or --backup-dir")
     if args.backup_dir is not None and args.delete:
         parser.error("--backup-dir cannot be combined with --delete")
+    if args.output is not None:
+        args.json = True
 
     groups, scanned, skipped = find_duplicates(
         args.directories,
