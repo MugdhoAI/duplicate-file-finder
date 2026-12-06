@@ -12,10 +12,10 @@ Duplicate File Finder runs locally, scans files by content, and reports exactly 
 - Minimum and maximum size filtering
 - Optional hidden file exclusion
 - Repeatable path exclusions
-- Configurable parallel hashing workers
+- Configurable parallel hashing workers (capped at 32)
 - Human readable and JSON output
 - Versioned audit reports with per file SHA-256 hashes
-- Atomic JSON report export
+- Atomic JSON report export with `--output`, which implies `--json`
 - Summary only mode
 - Automation friendly duplicate exit status
 - Read only scanning by default
@@ -43,6 +43,7 @@ dupes /path/to/directory --exclude /path/to/directory/cache
 dupes /path/to/directory --workers 4
 dupes /path/to/directory --json
 dupes /path/to/directory --json --output report.json
+dupes /path/to/directory --output report.json
 dupes /path/to/directory --fail-if-duplicates
 
 dupes /path/to/directory --delete
@@ -57,9 +58,9 @@ The original `duplicate-file-finder` command remains available.
 
 Scanning is read only by default. Symlinked files are skipped unless `--follow-symlinks` is explicitly enabled. `--delete` shows the exact cleanup plan first; actual deletion requires explicit `--yes` confirmation. Before deleting each file, the tool rechecks its size and full hash against the file being preserved. Hard links to the same underlying inode are not counted as separate duplicate files, because they do not represent additional file data.
 
-Cleanup supports `path`, `oldest`, and `newest` keep strategies. `--backup-dir` moves redundant files into a backup directory after the same size/hash verification used by deletion, giving destructive cleanup a reversible alternative. `--min-size` and `--max-size` accept plain byte counts or a B, KB, MB, GB, or TB suffix, so `--min-size 1MB` means 1,048,576 bytes. When a confirmed cleanup cannot remove or move a file, the command exits with status 1 so scripts can detect the incomplete cleanup.
+Cleanup supports `path`, `oldest`, and `newest` keep strategies. `--backup-dir` moves redundant files into a backup directory after the same size/hash verification used by deletion, giving destructive cleanup a reversible alternative. `--min-size` and `--max-size` accept plain byte counts or a B, KB, MB, GB, or TB suffix, so `--min-size 1MB` means 1,048,576 bytes. When a confirmed cleanup cannot remove or move a file, the command exits with status 1 so scripts can detect the incomplete cleanup. Files that disappear between the scan and the cleanup are skipped instead of crashing the run: the keep file is chosen from the members that still exist, and a redundant file that is already gone is not reported as a failed removal. The human report describes the scan as it was found, so with `--delete --yes` or `--backup-dir --yes` it prints before the cleanup runs and the reclaimable space reflects the files that were actually removed or moved.
 
-JSON reports include a schema version, scan statistics, duplicate group hashes, and per-file SHA-256 values. `--output` writes the report atomically so an interrupted write does not leave a partial report. `--fail-if-duplicates` returns exit status 1 when duplicates are found, which makes the scanner usable in scripts and CI.
+JSON reports include a schema version, scan statistics, duplicate group hashes, and per-file SHA-256 values. `--output` writes the report atomically so an interrupted write does not leave a partial report, and it implies `--json`, so `--output report.json` on its own prints the JSON report and writes the file. `--fail-if-duplicates` returns exit status 1 when duplicates are found, which makes the scanner usable in scripts and CI.
 
 ## Development
 
