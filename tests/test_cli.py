@@ -231,6 +231,34 @@ class CliTests(unittest.TestCase):
             self.assertTrue(first.exists())
             self.assertFalse(second.exists())
 
+    def test_delete_with_yes_reports_reclaimable_space_before_removal(self) -> None:
+        # Regression test: the human report used to print after the
+        # cleanup, when the removed files could no longer be stat'ed,
+        # so it claimed 0 bytes reclaimable after deleting real data.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "first.txt", root / "second.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            output = io.StringIO()
+            with patch("sys.argv", ["dupes", str(root), "--delete", "--yes"]), contextlib.redirect_stdout(output):
+                self.assertEqual(main(), 0)
+            self.assertIn("Potentially reclaimable space: 4.0 B", output.getvalue())
+            self.assertFalse(second.exists())
+
+    def test_backup_with_yes_reports_reclaimable_space_before_move(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup = root / "backup"
+            first, second = root / "first.txt", root / "second.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            output = io.StringIO()
+            with patch("sys.argv", ["dupes", str(root), "--backup-dir", str(backup), "--yes"]), contextlib.redirect_stdout(output):
+                self.assertEqual(main(), 0)
+            self.assertIn("Potentially reclaimable space: 4.0 B", output.getvalue())
+            self.assertTrue((backup / "second.txt").exists())
+
     def test_json_delete_with_yes_removes_only_redundant_copy(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

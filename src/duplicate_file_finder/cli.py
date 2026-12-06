@@ -177,18 +177,21 @@ def main() -> int:
         plan = duplicate_removal_plan(groups, args.keep)
         moved: list[Path] = []
         failed: list[Path] = []
-        if args.yes and plan:
-            moved, failed = backup_duplicates(groups, args.backup_dir, args.keep)
         if args.json:
+            if args.yes and plan:
+                moved, failed = backup_duplicates(groups, args.backup_dir, args.keep)
             report["planned_backups"] = [str(path) for path in plan]
             if args.yes:
                 report["moved_files"] = [str(path) for path in moved]
                 report["failed_moves"] = [str(path) for path in failed]
-        if args.output:
-            write_json_atomic(report, args.output)
-        if args.json:
+            if args.output:
+                write_json_atomic(report, args.output)
             print(json.dumps(report, indent=2))
         else:
+            # Print the scan report before moving anything: once the
+            # redundant files are gone, their sizes can no longer be
+            # stat'ed, so a report printed after the move would claim
+            # 0 bytes reclaimable.
             print_human_report(groups, scanned, skipped, summary_only=args.summary_only)
             print(f"\nBackup plan -> {args.backup_dir}")
             for path in plan:
@@ -198,27 +201,33 @@ def main() -> int:
             elif not args.yes:
                 print("\nDry run only. Re-run with --backup-dir --yes to move these files.")
             else:
+                moved, failed = backup_duplicates(groups, args.backup_dir, args.keep)
                 print(f"\nMoved {len(moved)} files to backup.")
                 if failed:
                     print(f"Failed to move {len(failed)} files.")
+            if args.output:
+                write_json_atomic(report, args.output)
         return 1 if (failed or (args.fail_if_duplicates and groups)) else 0
 
     if args.delete:
         plan = duplicate_removal_plan(groups, args.keep)
         removed: list[Path] = []
         failed: list[Path] = []
-        if args.yes and plan:
-            removed, failed = remove_duplicates(groups, args.keep)
         if args.json:
+            if args.yes and plan:
+                removed, failed = remove_duplicates(groups, args.keep)
             report["planned_removals"] = [str(path) for path in plan]
             if args.yes:
                 report["removed_files"] = [str(path) for path in removed]
                 report["failed_removals"] = [str(path) for path in failed]
-        if args.output:
-            write_json_atomic(report, args.output)
-        if args.json:
+            if args.output:
+                write_json_atomic(report, args.output)
             print(json.dumps(report, indent=2))
         else:
+            # Print the scan report before removing anything: once the
+            # redundant files are gone, their sizes can no longer be
+            # stat'ed, so a report printed after the cleanup would claim
+            # 0 bytes reclaimable.
             print_human_report(groups, scanned, skipped, summary_only=args.summary_only)
             print("\nCleanup plan (one file preserved per group):")
             for path in plan:
@@ -228,9 +237,12 @@ def main() -> int:
             elif not args.yes:
                 print("\nDry run only. Re-run with --delete --yes to remove these files.")
             else:
+                removed, failed = remove_duplicates(groups, args.keep)
                 print(f"\nRemoved {len(removed)} files.")
                 if failed:
                     print(f"Failed to remove {len(failed)} files.")
+            if args.output:
+                write_json_atomic(report, args.output)
         return 1 if (failed or (args.fail_if_duplicates and groups)) else 0
 
     if args.output:
