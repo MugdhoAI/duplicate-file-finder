@@ -197,24 +197,56 @@ def reclaimable_bytes(groups: list[list[Path]]) -> int:
     return total
 
 
+def _present_members(group: list[Path]) -> list[tuple[Path, os.stat_result]]:
+    """Return (path, stat) pairs for group members that still exist.
+
+    A file can disappear between the scan and the cleanup, so the
+    members are rechecked here instead of trusting the scan.
+    """
+    present = []
+    for path in group:
+        try:
+            present.append((path, path.stat()))
+        except OSError:
+            continue
+    return present
+
+
 def select_keep_file(group: list[Path], strategy: str = "path") -> Path:
-    """Select the file to preserve from a duplicate group."""
+    """Select the file to preserve from a duplicate group.
+
+    Only files that still exist are considered: a member that vanished
+    after the scan must not crash the cleanup or be picked as the file
+    to keep. Raises OSError when every member of the group is gone.
+    """
+    present = _present_members(group)
+    if not present:
+        raise OSError("all files in the duplicate group are gone")
     if strategy == "oldest":
-        return min(group, key=lambda path: path.stat().st_mtime_ns)
+        return min(present, key=lambda item: item[1].st_mtime_ns)[0]
     if strategy == "newest":
-        return max(group, key=lambda path: path.stat().st_mtime_ns)
+        return max(present, key=lambda item: item[1].st_mtime_ns)[0]
     if strategy == "path":
-        return min(group, key=lambda path: str(path))
+        return min((path for path, _ in present), key=lambda path: str(path))
     raise ValueError(f"unknown keep strategy: {strategy}")
 
 
 def duplicate_removal_plan(groups: list[list[Path]], keep: str = "path") -> list[Path]:
-    """Return redundant paths using an explicit keep strategy."""
-    return [
-        path for group in groups
-        for path in group
-        if path != select_keep_file(group, keep)
-    ]
+    """Return redundant paths using an explicit keep strategy.
+
+    Members that disappeared after the scan are left out of the plan:
+    there is nothing left to remove, and listing them would promise a
+    cleanup that cannot happen. A group with no surviving members
+    contributes nothing to the plan.
+    """
+    plan = []
+    for group in groups:
+        try:
+            keep_path = select_keep_file(group, keep)
+        except OSError:
+            continue
+        plan.extend(path for path, _ in _present_members(group) if path != keep_path)
+    return plan
 
 
 def remove_duplicates(groups: list[list[Path]], keep: str = "path") -> tuple[list[Path], list[Path]]:
@@ -224,7 +256,10 @@ def remove_duplicates(groups: list[list[Path]], keep: str = "path") -> tuple[lis
     for group in groups:
         if len(group) < 2:
             continue
-        keep_path = select_keep_file(group, keep)
+        try:
+            keep_path = select_keep_file(group, keep)
+        except OSError:
+            continue
         try:
             keep_stat = keep_path.stat()
             keep_hash = file_hash(keep_path)
@@ -241,6 +276,8 @@ def remove_duplicates(groups: list[list[Path]], keep: str = "path") -> tuple[lis
                     continue
                 path.unlink()
                 removed.append(path)
+            except FileNotFoundError:
+                continue
             except OSError:
                 failed.append(path)
     return removed, failed
@@ -254,7 +291,12 @@ def backup_duplicates(
     failed: list[Path] = []
     backup_dir.mkdir(parents=True, exist_ok=True)
     for group in groups:
-        keep_path = select_keep_file(group, keep)
+        if len(group) < 2:
+            continue
+        try:
+            keep_path = select_keep_file(group, keep)
+        except OSError:
+            continue
         try:
             keep_stat = keep_path.stat()
             keep_hash = file_hash(keep_path)
@@ -276,6 +318,8 @@ def backup_duplicates(
                     counter += 1
                 shutil.move(str(path), destination)
                 moved.append(path)
+            except FileNotFoundError:
+                continue
             except OSError:
                 failed.append(path)
     return moved, failed

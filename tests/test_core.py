@@ -10,10 +10,13 @@ from unittest import mock
 from duplicate_file_finder import core
 from duplicate_file_finder.cli import main
 from duplicate_file_finder.core import (
+    backup_duplicates,
+    duplicate_removal_plan,
     file_hash,
     find_duplicates,
     partial_file_hash,
     reclaimable_bytes,
+    remove_duplicates,
     select_keep_file,
 )
 
@@ -212,6 +215,72 @@ class DuplicateFinderTests(unittest.TestCase):
             self.assertEqual(select_keep_file([newest, oldest], "path"), newest)
             self.assertEqual(select_keep_file([oldest, newest], "oldest"), oldest)
             self.assertEqual(select_keep_file([oldest, newest], "newest"), newest)
+
+    def test_remove_duplicates_keeps_oldest_survivor_when_oldest_is_gone(self) -> None:
+        # Regression test: the keep file was picked by stat'ing every
+        # member, so a member deleted after the scan crashed the whole
+        # cleanup with an uncaught OSError.
+        import os
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            oldest = root / "old.txt"
+            middle = root / "mid.txt"
+            newest = root / "new.txt"
+            for path in (oldest, middle, newest):
+                path.write_text("same", encoding="utf-8")
+            os.utime(oldest, ns=(1_000_000_000, 1_000_000_000))
+            os.utime(middle, ns=(2_000_000_000, 2_000_000_000))
+            os.utime(newest, ns=(3_000_000_000, 3_000_000_000))
+            oldest.unlink()
+            removed, failed = remove_duplicates([[oldest, middle, newest]], keep="oldest")
+            self.assertEqual(removed, [newest])
+            self.assertEqual(failed, [])
+            self.assertTrue(middle.exists())
+            self.assertFalse(newest.exists())
+
+    def test_remove_duplicates_ignores_redundant_file_deleted_before_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.txt"
+            second = root / "second.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            second.unlink()
+            removed, failed = remove_duplicates([[first, second]])
+            self.assertEqual(removed, [])
+            self.assertEqual(failed, [])
+            self.assertTrue(first.exists())
+
+    def test_removal_plan_skips_files_deleted_before_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.txt"
+            second = root / "second.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            second.unlink()
+            self.assertEqual(duplicate_removal_plan([[first, second]]), [])
+
+    def test_select_keep_file_raises_when_group_is_gone(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.txt"
+            first.write_text("same", encoding="utf-8")
+            first.unlink()
+            with self.assertRaises(OSError):
+                select_keep_file([first])
+
+    def test_backup_skips_singleton_group(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup = root / "backup"
+            only = root / "only.txt"
+            only.write_text("same", encoding="utf-8")
+            moved, failed = backup_duplicates([[only]], backup)
+            self.assertEqual(moved, [])
+            self.assertEqual(failed, [])
+            self.assertTrue(only.exists())
 
     def test_reclaimable_bytes_keeps_one_file_per_group(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
