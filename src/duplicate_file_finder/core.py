@@ -22,8 +22,13 @@ def iter_files(
     include_hidden: bool = True,
     exclude: Iterable[Path] = (),
     follow_symlinks: bool = False,
-) -> Iterable[Path]:
-    """Yield regular files below root, skipping inaccessible entries."""
+) -> Iterable[tuple[Path, int]]:
+    """Yield (path, size) pairs for regular files below root.
+
+    Inaccessible entries are skipped. The size comes from the same
+    stat call that applies the size filters, so callers do not need to
+    stat each file a second time.
+    """
     excluded = {path.resolve() for path in exclude}
     try:
         for path in root.rglob("*"):
@@ -41,7 +46,7 @@ def iter_files(
                     continue
                 size = path.stat().st_size
                 if min_size <= size and (max_size is None or size <= max_size):
-                    yield path
+                    yield path, size
             except OSError:
                 continue
     except OSError:
@@ -100,7 +105,7 @@ def find_duplicates(
     seen: set[str] = set()
 
     for current_root in roots:
-        for path in iter_files(
+        for path, size in iter_files(
             current_root,
             min_size=min_size,
             max_size=max_size,
@@ -116,15 +121,12 @@ def find_duplicates(
             # every extra occurrence. The key is the normalized absolute
             # path without symlink resolution, so distinct symlink or
             # hard link entries keep their existing scanned semantics.
+            # The size comes from iter_files, so each file is stat'ed
+            # once instead of once per scan stage.
             key = os.path.normcase(os.path.abspath(path))
             if key in seen:
                 continue
             seen.add(key)
-            try:
-                size = path.stat().st_size
-            except OSError:
-                skipped += 1
-                continue
             by_size[size].append(path)
             scanned += 1
 

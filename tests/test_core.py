@@ -205,6 +205,18 @@ class DuplicateFinderTests(unittest.TestCase):
             _, scanned_above, _ = find_duplicates(root, max_size=4)
             self.assertEqual(scanned_above, 0)
 
+    def test_iter_files_yields_path_and_size_pairs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.txt"
+            second = root / "second.txt"
+            first.write_text("12345", encoding="utf-8")
+            second.write_text("1234567890", encoding="utf-8")
+            found = dict(core.iter_files(root))
+            self.assertEqual(found, {first: 5, second: 10})
+            filtered = dict(core.iter_files(root, min_size=6))
+            self.assertEqual(filtered, {second: 10})
+
     def test_keep_strategy_selects_expected_copy(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
