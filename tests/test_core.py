@@ -217,6 +217,33 @@ class DuplicateFinderTests(unittest.TestCase):
             filtered = dict(core.iter_files(root, min_size=6))
             self.assertEqual(filtered, {second: 10})
 
+    def test_explicit_workers_are_capped_at_32(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "first.txt").write_text("same", encoding="utf-8")
+            (root / "second.txt").write_text("same", encoding="utf-8")
+            seen: dict = {}
+            real_executor = core.ThreadPoolExecutor
+
+            class RecordingExecutor:
+                def __init__(self, **kwargs):
+                    seen.update(kwargs)
+                    self._real = real_executor(**kwargs)
+
+                def __enter__(self):
+                    return self._real.__enter__()
+
+                def __exit__(self, *args):
+                    return self._real.__exit__(*args)
+
+                def map(self, *args, **kwargs):
+                    return self._real.map(*args, **kwargs)
+
+            with mock.patch.object(core, "ThreadPoolExecutor", RecordingExecutor):
+                groups, _, _ = find_duplicates(root, workers=1000)
+            self.assertEqual(len(groups), 1)
+            self.assertEqual(seen["max_workers"], 32)
+
     def test_keep_strategy_selects_expected_copy(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

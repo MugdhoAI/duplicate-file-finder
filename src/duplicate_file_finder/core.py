@@ -144,7 +144,14 @@ def find_duplicates(
             except OSError:
                 return None
 
-        max_workers = workers if workers is not None else min(32, (os.cpu_count() or 1) + 4)
+        # An explicit worker count is capped at 32, the same ceiling as
+        # the automatic default: hashing is IO bound, so a large
+        # --workers value would otherwise spawn a thread per worker
+        # for no benefit.
+        if workers is None:
+            max_workers = min(32, (os.cpu_count() or 1) + 4)
+        else:
+            max_workers = min(workers, 32)
         if max_workers <= 1 or len(paths) == 1:
             outcomes = [safe_hash(path) for path in paths]
         else:
