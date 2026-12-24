@@ -30,15 +30,18 @@ def iter_files(
     stat each file a second time.
     """
     excluded = {path.resolve() for path in exclude}
+    # A root may be a single file, not only a directory: scanning it
+    # used to yield nothing, silently reporting zero files.
+    candidates = [root] if root.is_file() or root.is_symlink() else None
     try:
-        for path in root.rglob("*"):
+        for path in candidates if candidates is not None else root.rglob("*"):
             try:
                 if not follow_symlinks and path.is_symlink():
                     continue
                 resolved = path.resolve()
                 if any(resolved == item or item in resolved.parents for item in excluded):
                     continue
-                if not include_hidden and any(
+                if not include_hidden and path != root and any(
                     part.startswith(".") for part in path.relative_to(root).parts
                 ):
                     continue

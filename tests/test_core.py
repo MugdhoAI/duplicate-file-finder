@@ -449,3 +449,14 @@ class CoreValidationTests(unittest.TestCase):
                 find_duplicates(root, min_size=-1)
             with self.assertRaises(ValueError):
                 find_duplicates(root, min_size=10, max_size=5)
+
+class FileRootTests(unittest.TestCase):
+    def test_individual_files_can_be_scan_roots(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "a.txt", root / "b.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            groups, scanned, skipped = find_duplicates([first, second])
+            self.assertEqual(scanned, 2)
+            self.assertEqual(groups, [[first, second]])
