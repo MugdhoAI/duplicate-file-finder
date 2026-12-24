@@ -204,12 +204,20 @@ def main() -> int:
     if args.output is not None:
         args.json = True
 
+    # The report file and backup directory are outputs of this run:
+    # scanning them would count a previous report as a duplicate
+    # candidate and could plan moves out of the backup folder itself.
+    auto_exclude = list(args.exclude)
+    if args.output is not None:
+        auto_exclude.append(args.output)
+    if args.backup_dir is not None:
+        auto_exclude.append(args.backup_dir)
     groups, scanned, skipped = find_duplicates(
         args.directories,
         min_size=args.min_size,
         max_size=args.max_size,
         include_hidden=not args.no_hidden,
-        exclude=args.exclude,
+        exclude=auto_exclude,
         workers=args.workers,
         follow_symlinks=args.follow_symlinks,
     )

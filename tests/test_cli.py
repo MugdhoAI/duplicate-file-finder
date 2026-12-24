@@ -376,3 +376,17 @@ class VanishedReportTests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 print_human_report([[first, second, gone]], 3, 0, summary_only=False)
             self.assertIn("reclaimable", output.getvalue())
+
+class AutoExcludeTests(unittest.TestCase):
+    def test_existing_report_inside_scan_root_is_not_scanned(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a.txt").write_text("same", encoding="utf-8")
+            (root / "b.txt").write_text("same", encoding="utf-8")
+            report_path = root / "report.json"
+            report_path.write_text("same", encoding="utf-8")
+            output = io.StringIO()
+            with patch("sys.argv", ["dupes", str(root), "--output", str(report_path)]), contextlib.redirect_stdout(output):
+                self.assertEqual(main(), 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["scanned"], 2)
