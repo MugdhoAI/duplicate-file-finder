@@ -404,3 +404,11 @@ class ExtensionFilterTests(unittest.TestCase):
             report = json.loads(output.getvalue())
             self.assertEqual(report["scanned"], 2)
             self.assertEqual(report["duplicate_group_count"], 1)
+
+class VersionTests(unittest.TestCase):
+    def test_fallback_version_matches_the_package(self) -> None:
+        from duplicate_file_finder import __version__
+        from duplicate_file_finder import cli
+        with patch.object(cli, "version", side_effect=cli.PackageNotFoundError):
+            self.assertEqual(cli.package_version(), __version__)
+        self.assertNotEqual(__version__, "0.1.0")

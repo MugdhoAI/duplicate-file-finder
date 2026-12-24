@@ -76,7 +76,8 @@ def package_version() -> str:
     try:
         return version("duplicate-file-finder")
     except PackageNotFoundError:
-        return "0.1.0"
+        from . import __version__
+        return __version__
 
 
 def format_size(size: int) -> str:
