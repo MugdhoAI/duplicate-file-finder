@@ -335,3 +335,18 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ParseSizeExactnessTests(unittest.TestCase):
+    def test_fractional_bytes_are_rejected_not_truncated(self) -> None:
+        import argparse
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_size("1.5")
+        with self.assertRaises(argparse.ArgumentTypeError):
+            parse_size("0.1KB")
+
+    def test_fractional_units_that_make_whole_bytes_are_accepted(self) -> None:
+        self.assertEqual(parse_size("0.5KB"), 512)
+        self.assertEqual(parse_size("1.5MB"), 1572864)
+
+    def test_large_byte_counts_stay_exact(self) -> None:
+        self.assertEqual(parse_size("9007199254740993"), 9007199254740993)

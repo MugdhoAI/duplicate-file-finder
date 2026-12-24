@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import json
 import os
 import re
@@ -28,7 +29,15 @@ def parse_size(value: str) -> int:
             f"invalid size: {value!r} (expected a number with an optional B, KB, MB, GB, or TB suffix)"
         )
     amount, suffix = match.groups()
-    return int(float(amount) * SIZE_SUFFIXES[(suffix or "B").upper()])
+    # Decimal keeps large byte counts exact (float would round them)
+    # and lets a fractional result be rejected instead of truncated:
+    # --min-size 1.5 used to silently become 1 byte.
+    result = Decimal(amount) * SIZE_SUFFIXES[(suffix or "B").upper()]
+    if result != result.to_integral_value():
+        raise argparse.ArgumentTypeError(
+            f"invalid size: {value!r} (not a whole number of bytes)"
+        )
+    return int(result)
 
 
 def build_parser() -> argparse.ArgumentParser:
