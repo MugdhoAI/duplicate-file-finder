@@ -281,9 +281,10 @@ def select_keep_file(group: list[Path], strategy: str = "path") -> Path:
     if not present:
         raise OSError("all files in the duplicate group are gone")
     if strategy == "oldest":
-        return min(present, key=lambda item: item[1].st_mtime_ns)[0]
+        return min(present, key=lambda item: (item[1].st_mtime_ns, str(item[0])))[0]
     if strategy == "newest":
-        return max(present, key=lambda item: item[1].st_mtime_ns)[0]
+        newest = max(item[1].st_mtime_ns for item in present)
+        return min((path for path, stat in present if stat.st_mtime_ns == newest), key=str)
     if strategy == "path":
         return min((path for path, _ in present), key=lambda path: str(path))
     raise ValueError(f"unknown keep strategy: {strategy}")

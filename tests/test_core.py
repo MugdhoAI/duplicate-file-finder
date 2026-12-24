@@ -525,3 +525,16 @@ class KeepAliasSafetyTests(unittest.TestCase):
             self.assertEqual(removed, [duplicate])
             self.assertEqual(failed, [])
             self.assertTrue(keep.exists())
+
+class KeepTieBreakTests(unittest.TestCase):
+    def test_equal_mtimes_pick_the_same_file_regardless_of_order(self) -> None:
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "a.txt", root / "b.txt"
+            for path in (first, second):
+                path.write_text("same", encoding="utf-8")
+                os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+            for strategy in ("oldest", "newest"):
+                self.assertEqual(select_keep_file([second, first], strategy), first)
+                self.assertEqual(select_keep_file([first, second], strategy), first)
