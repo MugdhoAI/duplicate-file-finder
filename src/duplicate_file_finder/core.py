@@ -34,7 +34,7 @@ def iter_files(
     # used to yield nothing, silently reporting zero files.
     candidates = [root] if root.is_file() or root.is_symlink() else None
     try:
-        for path in candidates if candidates is not None else root.rglob("*"):
+        for path in candidates if candidates is not None else _walk(root, follow_symlinks):
             try:
                 if not follow_symlinks and path.is_symlink():
                     continue
@@ -54,6 +54,32 @@ def iter_files(
                 continue
     except OSError:
         return
+
+
+def _walk(root: Path, follow_symlinks: bool) -> Iterable[Path]:
+    """Yield every entry below root, optionally entering symlinked dirs.
+
+    Path.rglob never descends into a symlinked directory, so
+    --follow-symlinks used to include symlinked files but silently
+    miss everything under a symlinked folder. Directory identity is
+    tracked so a symlink cycle cannot loop forever.
+    """
+    visited: set[tuple[int, int]] = set()
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=follow_symlinks):
+        if follow_symlinks:
+            kept = []
+            for name in dirnames:
+                try:
+                    stat = os.stat(Path(dirpath) / name)
+                except OSError:
+                    continue
+                identity = (stat.st_dev, stat.st_ino)
+                if identity not in visited:
+                    visited.add(identity)
+                    kept.append(name)
+            dirnames[:] = kept
+        for name in dirnames + filenames:
+            yield Path(dirpath) / name
 
 
 def _hash_stream(file, *, limit: int | None = None, chunk_size: int = CHUNK_SIZE) -> str:

@@ -460,3 +460,23 @@ class FileRootTests(unittest.TestCase):
             groups, scanned, skipped = find_duplicates([first, second])
             self.assertEqual(scanned, 2)
             self.assertEqual(groups, [[first, second]])
+
+class SymlinkedDirectoryTests(unittest.TestCase):
+    def test_follow_symlinks_enters_symlinked_directories(self) -> None:
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real = root / "real"; real.mkdir()
+            (real / "a.txt").write_text("same", encoding="utf-8")
+            scan = root / "scan"; scan.mkdir()
+            (scan / "b.txt").write_text("same", encoding="utf-8")
+            try:
+                os.symlink(real, scan / "link", target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            groups, scanned, _ = find_duplicates(scan, follow_symlinks=True)
+            self.assertEqual(scanned, 2)
+            self.assertEqual(len(groups), 1)
+            groups, scanned, _ = find_duplicates(scan)
+            self.assertEqual(scanned, 1)
+            self.assertEqual(groups, [])
