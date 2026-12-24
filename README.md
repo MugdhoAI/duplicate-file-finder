@@ -10,6 +10,7 @@ Duplicate File Finder runs locally, scans files by content, and reports exactly 
 - Staged duplicate detection: size → partial SHA-256 → full SHA-256
 - Hard link aware duplicate reporting
 - Minimum and maximum size filtering
+- Extension filtering with repeatable `--ext`
 - Optional hidden file exclusion
 - Repeatable path exclusions
 - Configurable parallel hashing workers (capped at 32)
@@ -51,6 +52,7 @@ dupes /path/to/directory --delete --yes
 dupes /path/to/directory --delete --yes --keep oldest
 dupes /path/to/directory --backup-dir ./duplicate-backup --keep oldest --yes
 dupes /path/to/directory --summary-only
+dupes /path/to/directory --ext jpg --ext png
 dupes --version
 ```
 
