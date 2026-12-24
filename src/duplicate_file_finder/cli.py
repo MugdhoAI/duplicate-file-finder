@@ -17,8 +17,15 @@ from .core import backup_duplicates, duplicate_removal_plan, file_hash, find_dup
 REPORT_VERSION = 1
 
 
-SIZE_SUFFIXES = {"B": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3, "TB": 1024 ** 4}
-SIZE_PATTERN = re.compile(r"^(\d+(?:\.\d+)?)\s*([KMGT]?B)?$", re.IGNORECASE)
+SIZE_SUFFIXES = {
+    "B": 1,
+    "KB": 1024, "KIB": 1024,
+    "MB": 1024 ** 2, "MIB": 1024 ** 2,
+    "GB": 1024 ** 3, "GIB": 1024 ** 3,
+    "TB": 1024 ** 4, "TIB": 1024 ** 4,
+    "PB": 1024 ** 5, "PIB": 1024 ** 5,
+}
+SIZE_PATTERN = re.compile(r"^(\d+(?:\.\d+)?)\s*([KMGTP]I?B|B)?$", re.IGNORECASE)
 
 
 def parse_size(value: str) -> int:
@@ -26,7 +33,7 @@ def parse_size(value: str) -> int:
     match = SIZE_PATTERN.match(value.strip())
     if match is None:
         raise argparse.ArgumentTypeError(
-            f"invalid size: {value!r} (expected a number with an optional B, KB, MB, GB, or TB suffix)"
+            f"invalid size: {value!r} (expected a number with an optional B, KB, MB, GB, TB, or PB suffix)"
         )
     amount, suffix = match.groups()
     # Decimal keeps large byte counts exact (float would round them)
@@ -72,7 +79,7 @@ def package_version() -> str:
 
 
 def format_size(size: int) -> str:
-    units = ("B", "KB", "MB", "GB", "TB")
+    units = ("B", "KB", "MB", "GB", "TB", "PB")
     value = float(size)
     for unit in units:
         if value < 1024 or unit == units[-1]:

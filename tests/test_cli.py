@@ -21,7 +21,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(format_size(1024 ** 2), "1.0 MB")
         self.assertEqual(format_size(1024 ** 3), "1.0 GB")
         self.assertEqual(format_size(1024 ** 4), "1.0 TB")
-        self.assertEqual(format_size(1024 ** 5), "1024.0 TB")
+        self.assertEqual(format_size(1024 ** 5), "1.0 PB")
 
     def test_atomic_write_failure_leaves_no_partial_report(self) -> None:
         import json
@@ -350,3 +350,12 @@ class ParseSizeExactnessTests(unittest.TestCase):
 
     def test_large_byte_counts_stay_exact(self) -> None:
         self.assertEqual(parse_size("9007199254740993"), 9007199254740993)
+
+class SizeUnitTests(unittest.TestCase):
+    def test_binary_suffixes(self) -> None:
+        self.assertEqual(parse_size("1KiB"), 1024)
+        self.assertEqual(parse_size("2MiB"), 2 * 1024 ** 2)
+        self.assertEqual(parse_size("1PB"), 1024 ** 5)
+
+    def test_format_size_petabytes(self) -> None:
+        self.assertEqual(format_size(1024 ** 5), "1.0 PB")
