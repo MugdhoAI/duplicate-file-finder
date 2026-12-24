@@ -390,3 +390,17 @@ class AutoExcludeTests(unittest.TestCase):
                 self.assertEqual(main(), 0)
             report = json.loads(output.getvalue())
             self.assertEqual(report["scanned"], 2)
+
+class ExtensionFilterTests(unittest.TestCase):
+    def test_ext_limits_the_scan_case_insensitively(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a.JPG").write_text("same", encoding="utf-8")
+            (root / "b.jpg").write_text("same", encoding="utf-8")
+            (root / "c.txt").write_text("same", encoding="utf-8")
+            output = io.StringIO()
+            with patch("sys.argv", ["dupes", str(root), "--json", "--ext", "jpg"]), contextlib.redirect_stdout(output):
+                self.assertEqual(main(), 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["scanned"], 2)
+            self.assertEqual(report["duplicate_group_count"], 1)

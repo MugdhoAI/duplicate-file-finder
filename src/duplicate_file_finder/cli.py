@@ -61,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-size", type=parse_size, metavar="BYTES", help="ignore files larger than BYTES (suffixes B, KB, MB, GB, TB allowed)")
     parser.add_argument("--exclude", action="append", type=Path, default=[], metavar="PATH", help="exclude PATH and its descendants; repeatable")
     parser.add_argument("--no-hidden", action="store_true", help="skip hidden files and directories")
+    parser.add_argument("--ext", action="append", default=[], metavar="EXT", help="only scan files with this extension, such as jpg; repeatable")
     parser.add_argument("--follow-symlinks", action="store_true", help="include symlinked files in scans; disabled by default")
     parser.add_argument("--workers", type=int, metavar="N", help="number of hashing workers; default is automatic")
     parser.add_argument("--version", action="version", version=f"%(prog)s {package_version()}")
@@ -220,6 +221,7 @@ def main() -> int:
         exclude=auto_exclude,
         workers=args.workers,
         follow_symlinks=args.follow_symlinks,
+        extensions=args.ext,
     )
 
     report = build_report(args.directories, groups, scanned, skipped) if (args.json or args.output) else None

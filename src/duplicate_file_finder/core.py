@@ -22,6 +22,7 @@ def iter_files(
     include_hidden: bool = True,
     exclude: Iterable[Path] = (),
     follow_symlinks: bool = False,
+    extensions: Iterable[str] = (),
 ) -> Iterable[tuple[Path, int]]:
     """Yield (path, size) pairs for regular files below root.
 
@@ -30,6 +31,7 @@ def iter_files(
     stat each file a second time.
     """
     excluded = {path.resolve() for path in exclude}
+    wanted = {ext.lower().lstrip(".") for ext in extensions}
     # A root may be a single file, not only a directory: scanning it
     # used to yield nothing, silently reporting zero files.
     candidates = [root] if root.is_file() or root.is_symlink() else None
@@ -44,6 +46,8 @@ def iter_files(
                 if not include_hidden and path != root and any(
                     part.startswith(".") for part in path.relative_to(root).parts
                 ):
+                    continue
+                if wanted and path.suffix.lower().lstrip(".") not in wanted:
                     continue
                 if not path.is_file():
                     continue
@@ -125,6 +129,7 @@ def find_duplicates(
     exclude: Iterable[Path] = (),
     workers: int | None = None,
     follow_symlinks: bool = False,
+    extensions: Iterable[str] = (),
 ) -> tuple[list[list[Path]], int, int]:
     """Find exact duplicate files using staged hashing and safe file selection."""
     if workers is not None and workers < 1:
@@ -147,6 +152,7 @@ def find_duplicates(
             include_hidden=include_hidden,
             exclude=exclude,
             follow_symlinks=follow_symlinks,
+            extensions=extensions,
         ):
             # Overlapping roots (the same directory twice, a directory
             # plus one of its subdirectories, or the same directory
