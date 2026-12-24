@@ -289,6 +289,16 @@ def select_keep_file(group: list[Path], strategy: str = "path") -> Path:
     raise ValueError(f"unknown keep strategy: {strategy}")
 
 
+def _is_same_file(first: Path, second: Path) -> bool:
+    """True when two paths name the same file, however spelled."""
+    if first == second:
+        return True
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
 def duplicate_removal_plan(groups: list[list[Path]], keep: str = "path") -> list[Path]:
     """Return redundant paths using an explicit keep strategy.
 
@@ -303,7 +313,7 @@ def duplicate_removal_plan(groups: list[list[Path]], keep: str = "path") -> list
             keep_path = select_keep_file(group, keep)
         except OSError:
             continue
-        plan.extend(path for path, _ in _present_members(group) if path != keep_path)
+        plan.extend(path for path, _ in _present_members(group) if not _is_same_file(path, keep_path))
     return plan
 
 
@@ -322,10 +332,10 @@ def remove_duplicates(groups: list[list[Path]], keep: str = "path") -> tuple[lis
             keep_stat = keep_path.stat()
             keep_hash = file_hash(keep_path)
         except OSError:
-            failed.extend(path for path in group if path != keep_path)
+            failed.extend(path for path in group if not _is_same_file(path, keep_path))
             continue
         for path in group:
-            if path == keep_path:
+            if _is_same_file(path, keep_path):
                 continue
             try:
                 stat = path.stat()
@@ -359,10 +369,10 @@ def backup_duplicates(
             keep_stat = keep_path.stat()
             keep_hash = file_hash(keep_path)
         except OSError:
-            failed.extend(path for path in group if path != keep_path)
+            failed.extend(path for path in group if not _is_same_file(path, keep_path))
             continue
         for path in group:
-            if path == keep_path:
+            if _is_same_file(path, keep_path):
                 continue
             try:
                 stat = path.stat()

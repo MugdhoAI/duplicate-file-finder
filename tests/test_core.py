@@ -510,3 +510,18 @@ class ChangedDuringHashTests(unittest.TestCase):
                 groups, _, skipped = find_duplicates(root)
             self.assertEqual(groups, [])
             self.assertEqual(skipped, 1)
+
+class KeepAliasSafetyTests(unittest.TestCase):
+    def test_alias_spelling_of_keep_file_is_never_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "sub").mkdir()
+            keep = root / "keep.txt"; keep.write_text("same", encoding="utf-8")
+            alias = root / "sub" / ".." / "keep.txt"
+            duplicate = root / "zduplicate.txt"; duplicate.write_text("same", encoding="utf-8")
+            group = [alias, keep, duplicate]
+            self.assertEqual(duplicate_removal_plan([group]), [duplicate])
+            removed, failed = remove_duplicates([group])
+            self.assertEqual(removed, [duplicate])
+            self.assertEqual(failed, [])
+            self.assertTrue(keep.exists())
