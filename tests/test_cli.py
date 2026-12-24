@@ -359,3 +359,20 @@ class SizeUnitTests(unittest.TestCase):
 
     def test_format_size_petabytes(self) -> None:
         self.assertEqual(format_size(1024 ** 5), "1.0 PB")
+
+class VanishedReportTests(unittest.TestCase):
+    def test_report_survives_a_member_vanishing_after_the_scan(self) -> None:
+        from duplicate_file_finder.cli import build_report, print_human_report
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "a.txt", root / "b.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            gone = root / "gone.txt"
+            report = build_report([root], [[first, second, gone]], 3, 0)
+            self.assertEqual(report["duplicate_group_count"], 1)
+            self.assertEqual(len(report["duplicate_groups"][0]["files"]), 2)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                print_human_report([[first, second, gone]], 3, 0, summary_only=False)
+            self.assertIn("reclaimable", output.getvalue())

@@ -11,7 +11,7 @@ import tempfile
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from .core import backup_duplicates, duplicate_removal_plan, file_hash, find_duplicates, reclaimable_bytes, remove_duplicates
+from .core import backup_duplicates, duplicate_removal_plan, file_hash, find_duplicates, remove_duplicates
 
 
 REPORT_VERSION = 1
@@ -88,21 +88,40 @@ def format_size(size: int) -> str:
     return f"{size} B"
 
 
+def _present_group(group: list[Path]) -> list[tuple[Path, int]]:
+    """(path, size) for members that still exist; files can vanish
+    between the scan and the report, and that must not crash it."""
+    present = []
+    for path in group:
+        try:
+            present.append((path, path.stat().st_size))
+        except OSError:
+            continue
+    return present
+
+
 def build_report(roots: list[Path], groups: list[list[Path]], scanned: int, skipped: int) -> dict:
     duplicate_groups = []
     for group in groups:
-        size = group[0].stat().st_size
-        hashes = [file_hash(path) for path in group]
+        present = _present_group(group)
+        if len(present) < 2:
+            continue
+        size = present[0][1]
+        entries = []
+        for path, _ in present:
+            try:
+                entries.append({"path": str(path), "sha256": file_hash(path)})
+            except OSError:
+                continue
+        if len(entries) < 2:
+            continue
         duplicate_groups.append(
             {
                 "size": size,
-                "sha256": hashes[0],
-                "verified_same_hash": len(set(hashes)) == 1,
-                "files": [
-                    {"path": str(path), "sha256": digest}
-                    for path, digest in zip(group, hashes)
-                ],
-                "reclaimable_bytes": size * (len(group) - 1),
+                "sha256": entries[0]["sha256"],
+                "verified_same_hash": len({entry["sha256"] for entry in entries}) == 1,
+                "files": entries,
+                "reclaimable_bytes": size * (len(entries) - 1),
             }
         )
     return {
@@ -111,7 +130,7 @@ def build_report(roots: list[Path], groups: list[list[Path]], scanned: int, skip
         "scanned": scanned,
         "skipped": skipped,
         "duplicate_group_count": len(duplicate_groups),
-        "reclaimable_bytes": reclaimable_bytes(groups),
+        "reclaimable_bytes": sum(group["reclaimable_bytes"] for group in duplicate_groups),
         "duplicate_groups": duplicate_groups,
     }
 
@@ -140,15 +159,23 @@ def print_human_report(groups: list[list[Path]], scanned: int, skipped: int, sum
         if groups:
             print("Duplicate files\n")
             for index, group in enumerate(groups, start=1):
-                size = group[0].stat().st_size
-                print(f"Group {index} ({len(group)} files, {format_size(size * (len(group) - 1))} reclaimable)")
-                for path in group:
+                present = _present_group(group)
+                if not present:
+                    continue
+                size = present[0][1]
+                print(f"Group {index} ({len(present)} files, {format_size(size * (len(present) - 1))} reclaimable)")
+                for path, _ in present:
                     print(f"  {path}")
                 print()
         else:
             print("No duplicate files found.\n")
     print(f"Scanned {scanned} files and found {len(groups)} duplicate group{'s' if len(groups) != 1 else ''}.")
-    print(f"Potentially reclaimable space: {format_size(reclaimable_bytes(groups))}")
+    reclaimable = sum(
+        present[0][1] * (len(present) - 1)
+        for present in (_present_group(group) for group in groups)
+        if len(present) > 1
+    )
+    print(f"Potentially reclaimable space: {format_size(reclaimable)}")
     if skipped:
         print(f"Skipped {skipped} files that could not be accessed.")
 
