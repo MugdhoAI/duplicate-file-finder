@@ -438,3 +438,14 @@ class DuplicateFinderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class CoreValidationTests(unittest.TestCase):
+    def test_invalid_bounds_raise_instead_of_silently_scanning_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(ValueError):
+                find_duplicates(root, workers=0)
+            with self.assertRaises(ValueError):
+                find_duplicates(root, min_size=-1)
+            with self.assertRaises(ValueError):
+                find_duplicates(root, min_size=10, max_size=5)

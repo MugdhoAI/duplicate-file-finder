@@ -98,6 +98,12 @@ def find_duplicates(
     follow_symlinks: bool = False,
 ) -> tuple[list[list[Path]], int, int]:
     """Find exact duplicate files using staged hashing and safe file selection."""
+    if workers is not None and workers < 1:
+        raise ValueError("workers must be >= 1")
+    if min_size < 0:
+        raise ValueError("min_size must be >= 0")
+    if max_size is not None and max_size < min_size:
+        raise ValueError("max_size must be >= min_size")
     roots = _normalize_roots(root)
     by_size: dict[int, list[Path]] = defaultdict(list)
     scanned = 0
