@@ -333,7 +333,7 @@ def remove_duplicates(groups: list[list[Path]], keep: str = "path") -> tuple[lis
             keep_stat = keep_path.stat()
             keep_hash = file_hash(keep_path)
         except OSError:
-            failed.extend(path for path in group if not _is_same_file(path, keep_path))
+            failed.extend(path for path, _ in _present_members(group) if not _is_same_file(path, keep_path))
             continue
         for path in group:
             if _is_same_file(path, keep_path):
@@ -370,7 +370,7 @@ def backup_duplicates(
             keep_stat = keep_path.stat()
             keep_hash = file_hash(keep_path)
         except OSError:
-            failed.extend(path for path in group if not _is_same_file(path, keep_path))
+            failed.extend(path for path, _ in _present_members(group) if not _is_same_file(path, keep_path))
             continue
         for path in group:
             if _is_same_file(path, keep_path):

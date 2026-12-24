@@ -538,3 +538,20 @@ class KeepTieBreakTests(unittest.TestCase):
             for strategy in ("oldest", "newest"):
                 self.assertEqual(select_keep_file([second, first], strategy), first)
                 self.assertEqual(select_keep_file([first, second], strategy), first)
+
+class VanishedFailureTests(unittest.TestCase):
+    def test_unreadable_keep_does_not_blame_vanished_members(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            keep = root / "a.txt"; keep.write_text("same", encoding="utf-8")
+            present = root / "b.txt"; present.write_text("same", encoding="utf-8")
+            gone = root / "c.txt"
+            real_hash = core.file_hash
+            def flaky(path, **kwargs):
+                if path == keep:
+                    raise OSError("simulated unreadable keep file")
+                return real_hash(path, **kwargs)
+            with mock.patch.object(core, "file_hash", side_effect=flaky):
+                removed, failed = remove_duplicates([[keep, present, gone]])
+            self.assertEqual(removed, [])
+            self.assertEqual(failed, [present])
