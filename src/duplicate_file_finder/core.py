@@ -205,8 +205,14 @@ def find_duplicates(
             by_partial_hash[(size, digest)].append(path)
 
     by_hash: dict[str, list[Path]] = defaultdict(list)
-    for paths in by_partial_hash.values():
+    for (size, partial_digest), paths in by_partial_hash.items():
         if len(paths) < 2:
+            continue
+        if size <= PARTIAL_HASH_SIZE:
+            # The partial hash already covered the whole file, so it
+            # is the full digest; reading every small file a second
+            # time only doubles the IO for the common case.
+            by_hash[partial_digest].extend(paths)
             continue
         hashed, failures = hash_candidates(paths, file_hash)
         skipped += failures

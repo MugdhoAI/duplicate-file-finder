@@ -110,7 +110,7 @@ class DuplicateFinderTests(unittest.TestCase):
             second = root / "second.txt"
             bad = root / "bad.txt"
             for path in (first, second, bad):
-                path.write_text("duplicate", encoding="utf-8")
+                path.write_bytes(b"d" * (core.PARTIAL_HASH_SIZE + 1))
             real_full = core.file_hash
 
             def flaky_full(path, **kwargs):
@@ -480,3 +480,14 @@ class SymlinkedDirectoryTests(unittest.TestCase):
             groups, scanned, _ = find_duplicates(scan)
             self.assertEqual(scanned, 1)
             self.assertEqual(groups, [])
+
+class SmallFileHashingTests(unittest.TestCase):
+    def test_small_files_are_not_read_twice(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("a.txt", "b.txt"):
+                (root / name).write_text("same", encoding="utf-8")
+            with mock.patch.object(core, "file_hash", side_effect=AssertionError("full hash ran")):
+                groups, _, skipped = find_duplicates(root)
+            self.assertEqual(len(groups), 1)
+            self.assertEqual(skipped, 0)
