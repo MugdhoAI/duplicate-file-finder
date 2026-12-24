@@ -491,3 +491,22 @@ class SmallFileHashingTests(unittest.TestCase):
                 groups, _, skipped = find_duplicates(root)
             self.assertEqual(len(groups), 1)
             self.assertEqual(skipped, 0)
+
+class ChangedDuringHashTests(unittest.TestCase):
+    def test_file_growing_during_hash_is_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "a.txt", root / "b.txt"
+            first.write_text("same", encoding="utf-8")
+            second.write_text("same", encoding="utf-8")
+            real_partial = core.partial_file_hash
+            def growing(path, **kwargs):
+                digest = real_partial(path, **kwargs)
+                if path == second:
+                    with second.open("a", encoding="utf-8") as handle:
+                        handle.write("more")
+                return digest
+            with mock.patch.object(core, "partial_file_hash", side_effect=growing):
+                groups, _, skipped = find_duplicates(root)
+            self.assertEqual(groups, [])
+            self.assertEqual(skipped, 1)

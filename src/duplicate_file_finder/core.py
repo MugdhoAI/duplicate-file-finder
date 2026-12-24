@@ -165,7 +165,9 @@ def find_duplicates(
             by_size[size].append(path)
             scanned += 1
 
-    def hash_candidates(paths: list[Path], hasher) -> tuple[list[tuple[Path, str]], int]:
+    def hash_candidates(
+        paths: list[Path], hasher, expected_size: int
+    ) -> tuple[list[tuple[Path, str]], int]:
         """Hash every candidate, tolerating per-file failures.
 
         A file that cannot be read (permissions, or deleted between the
@@ -175,7 +177,13 @@ def find_duplicates(
         """
         def safe_hash(path: Path) -> tuple[Path, str] | None:
             try:
-                return path, hasher(path)
+                digest = hasher(path)
+                # A file rewritten during hashing no longer matches
+                # the size it was grouped by; trusting its digest
+                # could group different contents or miss real ones.
+                if path.stat().st_size != expected_size:
+                    return None
+                return path, digest
             except OSError:
                 return None
 
@@ -199,7 +207,7 @@ def find_duplicates(
     for size, paths in by_size.items():
         if len(paths) < 2:
             continue
-        hashed, failures = hash_candidates(paths, partial_file_hash)
+        hashed, failures = hash_candidates(paths, partial_file_hash, size)
         skipped += failures
         for path, digest in hashed:
             by_partial_hash[(size, digest)].append(path)
@@ -214,7 +222,7 @@ def find_duplicates(
             # time only doubles the IO for the common case.
             by_hash[partial_digest].extend(paths)
             continue
-        hashed, failures = hash_candidates(paths, file_hash)
+        hashed, failures = hash_candidates(paths, file_hash, size)
         skipped += failures
         for path, digest in hashed:
             by_hash[digest].append(path)
